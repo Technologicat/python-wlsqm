@@ -9,9 +9,6 @@ import numpy as np
 
 import scipy.spatial.ckdtree
 
-import matplotlib.pyplot as plt
-import mpl_toolkits.mplot3d.axes3d
-
 import wlsqm
 
 
@@ -25,6 +22,7 @@ The bounding box of the x data is automatically used as the bounds of the genera
 Parameters:
     x : rank-2 array, dtype np.float64
         Point cloud, one point per row. x[i,:] = (xi,yi)
+        Coordinates are copied to C-contiguous storage if necessary; x is not modified.
 
     F : rank-1 array, dtype np.float64
         The corresponding function values. F[i] = F( x[i,:] )
@@ -45,6 +43,9 @@ Return value:
         Z is an array of the same shape, containing the corresponding data values.
 
 """
+    # The expert API requires a contiguous coordinate axis, including for xi.
+    x = np.ascontiguousarray(x)
+
     # Form the neighborhoods.
 
     # index the input points for fast searching
@@ -129,6 +130,9 @@ Return value:
     ax
         The Axes3D object that was used for plotting.
 """
+    import matplotlib.pyplot as plt
+    import mpl_toolkits.mplot3d.axes3d
+
     # http://matplotlib.org/mpl_toolkits/mplot3d/tutorial.html
     fig = plt.figure(figno)
 
@@ -171,5 +175,7 @@ def main():
                      "z" : (Z, r"$f(x,y)$")} )
 
 if __name__ == '__main__':
+    import matplotlib.pyplot as plt
+
     main()
     plt.show()
