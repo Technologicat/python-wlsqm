@@ -7,7 +7,7 @@ JJ 2017-03-28
 
 import numpy as np
 
-import scipy.spatial.ckdtree
+import scipy.spatial
 
 import wlsqm
 
@@ -22,7 +22,7 @@ The bounding box of the x data is automatically used as the bounds of the genera
 Parameters:
     x : rank-2 array, dtype np.float64
         Point cloud, one point per row. x[i,:] = (xi,yi)
-        Coordinates are copied to C-contiguous storage if necessary; x is not modified.
+        Any memory layout is accepted; x is not modified.
 
     F : rank-1 array, dtype np.float64
         The corresponding function values. F[i] = F( x[i,:] )
@@ -43,9 +43,6 @@ Return value:
         Z is an array of the same shape, containing the corresponding data values.
 
 """
-    # The expert API requires a contiguous coordinate axis, including for xi.
-    x = np.ascontiguousarray(x)
-
     # Form the neighborhoods.
 
     # index the input points for fast searching
