@@ -38,7 +38,7 @@ After editing a `.pyx` or `.pxd` file, the next `import wlsqm` auto-rebuilds the
 pdm run pytest tests/ -v
 ```
 
-57 tests covering polynomial recovery (1D/2D/3D, orders 0–4), `ExpertSolver` prepare/solve round-trips, interpolation accuracy, `_many_parallel` ≡ `_many` serial equivalence, classical finite-difference stencil equivalence on non-polynomial inputs, first-derivative robustness to Gaussian noise, the LAPACK driver layer, and `.pxd` installability.
+72 tests covering polynomial recovery (1D/2D/3D, orders 0–4), `ExpertSolver` prepare/solve round-trips and input memory layouts, interpolation accuracy, `_many_parallel` ≡ `_many` serial equivalence, classical finite-difference stencil equivalence on non-polynomial inputs, first-derivative robustness to Gaussian noise, the LAPACK driver layer, and `.pxd` installability.
 
 ## Architecture
 

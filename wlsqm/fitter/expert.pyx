@@ -37,6 +37,33 @@ cimport wlsqm.fitter.interp as interp  # model interpolation
 import numpy as np
 import scipy.spatial
 
+
+def _with_contiguous_last_axis(a):
+    """Return `a` as an ndarray whose last axis is contiguous, copying it only if it is not."""
+    # The coordinate memoryviews in this module are `double[..., ::view.contiguous]`: any strides on the
+    # leading axes, a contiguous coordinate axis. A Fortran-ordered array, a column slice, or a view with
+    # reversed coordinates has a strided coordinate axis, and is refused at the memoryview boundary.
+    #
+    # Only the last axis is checked, so a view that is strided on the leading axes alone (`x[::2]`) is
+    # accepted as it is rather than copied.
+    #
+    # The last stride is indexed as `ndim - 1`, never `-1`: this module compiles with `wraparound=False`,
+    # under which a negative index reads before the start of the tuple instead of from its end.
+    a = np.asarray(a)
+    if a.ndim >= 1 and a.strides[a.ndim - 1] != a.itemsize:
+        a = np.ascontiguousarray(a)
+    return a
+
+
+def _check_contiguous_last_axis(a, name):
+    """Raise a ValueError naming `name` if the in/out array `a` has a strided last axis."""
+    # An array the solver writes into cannot be copied to fix its layout, since the results would land
+    # in the copy, so this is checked rather than coerced. Anything else wrong with it (dtype, rank)
+    # is left to the memoryview conversion to report.
+    if isinstance(a, np.ndarray) and a.ndim >= 1 and a.strides[a.ndim - 1] != a.itemsize:  # `ndim - 1`: see above
+        raise ValueError(f"{name} must have a contiguous last axis, since the solver writes into it in place; "
+                         f"pass e.g. np.ascontiguousarray({name}) and read the results from that array")
+
 # Module-level C constants used by expert_interpolate_continuous(), replacing
 # old compile-time DEFs. alpha here is 0. — at the maximum distance from the
 # origin of the fit, the weight drops all the way to zero (contrast with
@@ -320,6 +347,9 @@ xk : array containing the coordinates of the neighbor points for each problem in
      2D or 3D: double[::view.generic,::view.generic,::view.contiguous]  (problem_instance_index, neighbor_point_index, x_or_y(_or_z))
      1D:       double[::view.generic,::view.generic]  (problem_instance_index, neighbor_point_index)
 
+Any memory layout is accepted. In 2D and 3D, an array whose coordinate axis is not contiguous
+(Fortran order, a column slice, reversed coordinates) is copied; the caller's array is not modified.
+
 Data from self.nk (see __init__()) is used to determine the number of entries in xk (along the second dimension) for each problem instance.
 """
         self.ready = False  # (while preparing, not ready)
@@ -383,6 +413,10 @@ Data from self.nk (see __init__()) is used to determine the number of entries in
 
         # not in guest mode:
         else:
+
+            if dimension >= 2:
+                xi = _with_contiguous_last_axis(xi)
+                xk = _with_contiguous_last_axis(xk)
 
             self.xk   = xk    # needed at solve step in ALGO_ITERATIVE mode
             self.xi   = xi    # for patching the local model into a global one
@@ -464,8 +498,8 @@ computation is internally done during prepare()). Otherwise calling this raises 
         return np.asanyarray(out)  # make it printable (true ndarray, not memoryview slice)
 
 
-    def solve(self, double[::view.generic,::view.generic] fk, double[::view.generic,::view.contiguous] fi, double[::view.generic,::view.generic,::view.contiguous] sens=None):
-        """def solve(self, double[::view.generic,::view.generic] fk, double[::view.generic,::view.contiguous] fi, double[::view.generic,::view.generic,::view.contiguous] sens=None):
+    def solve(self, fk, fi, sens=None):
+        """def solve(self, fk, fi, sens=None):
 
 Using the current geometry, fit the model to the given data.
 
@@ -489,7 +523,19 @@ Data from self.nk is used to determine nk[i] where needed.
 Above, number_of_dofs[i] is determined by the fitting order of each problem instance. To obtain max(number_of_dofs)
 for allocating the fi and sens arrays, call number_of_dofs() with your dimensionality and max(order),
 where order is the array that was passed to __init__().
+
+The arrays are double[::view.generic,::view.generic] fk, double[::view.generic,::view.contiguous] fi,
+and double[::view.generic,::view.generic,::view.contiguous] sens. Since fi and sens are written in place,
+they cannot be copied to another layout: one whose last axis is not contiguous raises ValueError.
 """
+        _check_contiguous_last_axis(fi, "fi")
+        if sens is not None:
+            _check_contiguous_last_axis(sens, "sens")
+        return self._solve(fk, fi, sens)
+
+
+    def _solve(self, double[::view.generic,::view.generic] fk, double[::view.generic,::view.contiguous] fi, double[::view.generic,::view.generic,::view.contiguous] sens=None):
+        """The body of solve(), taking the arrays as the memoryviews the solver works on."""
         if not self.ready:
             raise RuntimeError("Solver is not in the ready state; prepare() must be called before solve()")
 
@@ -695,6 +741,7 @@ x    : Points to which to interpolate (dtype np.float64).
        In 3D, array of shape (nx, 3).
        In 2D, array of shape (nx, 2).
        In 1D, array of shape (nx,).
+       Any memory layout is accepted; as in prepare(), x is copied if its coordinate axis is not contiguous.
 
 mode : 'nearest'    = for each point in x, use the local model whose reference point "xi" is nearest to that point.
 
@@ -747,6 +794,9 @@ Return value: tuple (out, I_out) where
 
         cdef int dimension = self.dimension
         cdef int ntasks    = self.ntasks
+
+        if dimension >= 2:
+            x = _with_contiguous_last_axis(x)
 
         # get the manager
         cdef ptrwrap.PointerWrapper pw  = <ptrwrap.PointerWrapper>(self.manager_pw)

@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- **`ExpertSolver` accepts point coordinates in any memory layout** ([#5](https://github.com/Technologicat/python-wlsqm/issues/5)).
+  - `prepare(xi, xk)` and `interpolate(x)` refused a Fortran-ordered array, a column slice, or a view with reversed coordinates with `ValueError: Buffer and memoryview are not contiguous in the same dimension`. Such an array is now copied, and the caller's array is left as it is.
+  - `fi` and `sens` in `solve()` are written in place, so they cannot be copied; one with a strided last axis now raises a `ValueError` naming it.
+
 - **`ExpertSolver.interpolate(mode='nearest')` works on Windows.** The model indices it returns in
   `I_out`, and accepts back as `I`, are now `np.intp`, the type the nearest-neighbour search produces,
   where they were C `long`. The two differ in width on Windows.

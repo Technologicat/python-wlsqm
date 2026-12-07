@@ -13,6 +13,7 @@ called many times with different `fk`. This file verifies that:
 """
 
 import numpy as np
+import pytest
 
 import wlsqm
 
@@ -193,3 +194,86 @@ def test_expert_interpolate_nearest_returns_and_accepts_model_indices(rng):
     out_again, I_again = es.interpolate(x, mode="nearest", diff=wlsqm.i2_F, I=I_out)
     assert np.array_equal(out_again, out)
     assert np.array_equal(I_again, I_out)
+
+
+def _relayout(a, layout):
+    """Return an array equal to `a` whose coordinate (last) axis is strided, laid out as `layout` says."""
+    if layout == "fortran":
+        b = np.asfortranarray(a)
+    elif layout == "column_slice":
+        storage = np.zeros(a.shape[:-1] + (2 * a.shape[-1],))
+        storage[..., ::2] = a
+        b = storage[..., ::2]
+    else:  # "reversed_coordinates": a view running backwards along the coordinate axis
+        b = np.ascontiguousarray(a[..., ::-1])[..., ::-1]
+    assert np.array_equal(b, a)
+    assert b.strides[-1] != b.itemsize, f"the {layout!r} fixture has a contiguous last axis, so it tests nothing"
+    return b
+
+
+def _expert_case_2d(rng):
+    f, _fi_expected = poly2d_order2()
+    ncases, npts = 3, 25
+    xi = rng.uniform(-0.5, 0.5, size=(ncases, 2))
+    xk = xi[:, None, :] + rng.uniform(-0.4, 0.4, size=(ncases, npts, 2))
+    return f, xi, xk, f(xk)
+
+
+@pytest.mark.parametrize("algorithm", [wlsqm.ALGO_BASIC, wlsqm.ALGO_ITERATIVE])
+@pytest.mark.parametrize("layout", ["fortran", "column_slice", "reversed_coordinates"])
+def test_expert_prepare_accepts_any_coordinate_layout(rng, layout, algorithm):
+    """`prepare` copies `xi` and `xk` whose coordinate axis is strided, and the fit is unchanged (#5).
+
+    ALGO_ITERATIVE reads the stored `xk` again at the solve step, so it checks that the copy is what is kept.
+    """
+    _f, xi, xk, fk = _expert_case_2d(rng)
+    ndofs = wlsqm.number_of_dofs(2, 2)
+
+    reference = np.zeros((len(xi), ndofs))
+    es = _make_expert_2d(ncases=len(xi), nk_per_case=xk.shape[1], algorithm=algorithm)
+    es.prepare(xi=xi, xk=xk)
+    es.solve(fk=fk, fi=reference)
+
+    xi_strided, xk_strided = _relayout(xi, layout), _relayout(xk, layout)
+    xi_before, xk_before = xi_strided.copy(), xk_strided.copy()
+    fi = np.zeros((len(xi), ndofs))
+    es = _make_expert_2d(ncases=len(xi), nk_per_case=xk.shape[1], algorithm=algorithm)
+    es.prepare(xi=xi_strided, xk=xk_strided)
+    es.solve(fk=fk, fi=fi)
+
+    np.testing.assert_array_equal(fi, reference)
+    np.testing.assert_array_equal(xi_strided, xi_before)
+    np.testing.assert_array_equal(xk_strided, xk_before)
+
+
+@pytest.mark.parametrize("layout", ["fortran", "column_slice", "reversed_coordinates"])
+def test_expert_interpolate_accepts_any_coordinate_layout(rng, layout):
+    """`interpolate` copies points `x` whose coordinate axis is strided, and the result is unchanged."""
+    _f, xi, xk, fk = _expert_case_2d(rng)
+    fi = np.zeros((len(xi), wlsqm.number_of_dofs(2, 2)))
+    es = _make_expert_2d(ncases=len(xi), nk_per_case=xk.shape[1])
+    es.prepare(xi=xi, xk=xk)
+    es.solve(fk=fk, fi=fi)
+    es.prep_interpolate()
+
+    x = rng.uniform(-0.5, 0.5, size=(10, 2))
+    out, I_out = es.interpolate(x, mode="nearest", diff=wlsqm.i2_F)
+    out_strided, I_strided = es.interpolate(_relayout(x, layout), mode="nearest", diff=wlsqm.i2_F)
+    np.testing.assert_array_equal(out_strided, out)
+    np.testing.assert_array_equal(I_strided, I_out)
+
+
+def test_expert_solve_refuses_strided_output_arrays_by_name(rng):
+    """`fi` and `sens` are written in place, so a strided one is an error naming it, not a silent copy."""
+    _f, xi, xk, fk = _expert_case_2d(rng)
+    ndofs = wlsqm.number_of_dofs(2, 2)
+    es = _make_expert_2d(ncases=len(xi), nk_per_case=xk.shape[1])
+    es.prepare(xi=xi, xk=xk)
+
+    fi_strided = _relayout(np.zeros((len(xi), ndofs)), "fortran")
+    with pytest.raises(ValueError, match=r"^fi must have a contiguous last axis"):
+        es.solve(fk=fk, fi=fi_strided)
+
+    sens_strided = _relayout(np.zeros((len(xi), xk.shape[1], ndofs)), "column_slice")
+    with pytest.raises(ValueError, match=r"^sens must have a contiguous last axis"):
+        es.solve(fk=fk, fi=np.zeros((len(xi), ndofs)), sens=sens_strided)
