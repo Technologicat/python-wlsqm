@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.1.2 (in progress)
+
+*No user-visible changes yet.*
+
+
 ## v1.1.1 (14 December 2026)
 
 ### Fixed
