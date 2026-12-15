@@ -35,6 +35,8 @@ Use cases:
 
 No grid or mesh is needed. The only restriction on geometry is non-degeneracy — e.g. 2D points must not all fall on the same 1D line.
 
+For 2D bitmap images, there is a GPU counterpart, specialized to a pixel grid and autodifferentiable, in [`randomthought`](https://github.com/Technologicat/randomthought).
+
 ### Not a Taylor series
 
 Despite the storage layout looking like the coefficients of a Taylor expansion (slots for `f`, `df/dx`, `df/dy`, `d²f/dx²`, ..., indexed by monomial degree), the WLSQM method is **not** derived from a Taylor series.
