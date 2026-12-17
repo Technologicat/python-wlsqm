@@ -40,6 +40,8 @@ pdm run pytest tests/ -v
 
 72 tests covering polynomial recovery (1D/2D/3D, orders 0–4), `ExpertSolver` prepare/solve round-trips and input memory layouts, interpolation accuracy, `_many_parallel` ≡ `_many` serial equivalence, classical finite-difference stencil equivalence on non-polynomial inputs, first-derivative robustness to Gaussian noise, the LAPACK driver layer, and `.pxd` installability.
 
+Plus `tests/test_docs.py`, which checks with `spiritlevel` that every tracked Markdown file's links and tables of contents resolve. So a push touching only Markdown can fail CI, and is worth watching.
+
 ## Architecture
 
 ### Simple API vs. Expert API
