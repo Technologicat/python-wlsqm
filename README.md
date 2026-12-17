@@ -7,7 +7,6 @@
 
 ![version on PyPI](https://img.shields.io/pypi/v/wlsqm)
 ![PyPI package format](https://img.shields.io/pypi/format/wlsqm)
-![dependency status](https://img.shields.io/librariesio/github/Technologicat/python-wlsqm)
 
 ![license](https://img.shields.io/pypi/l/wlsqm)
 ![open issues](https://img.shields.io/github/issues/Technologicat/python-wlsqm)
