@@ -123,7 +123,7 @@ skip = "*-win32 *-manylinux_i686 *-musllinux*"
 # is what checks that the Cython-level API actually ships in the wheel. Without
 # Cython here those eight tests skip, and the wheel's .pxd files go untested.
 # Transpilation only — no C compiler is invoked, so this needs no toolchain.
-test-requires = ["pytest", "numpy", "scipy", "Cython"]
+test-requires = ["pytest", "numpy", "scipy", "Cython", "spiritlevel"]
 test-command = "pytest {project}/tests -v"
 
 # macOS: ship parallel wheels by installing conda-forge's `llvm-openmp`
@@ -178,4 +178,8 @@ dev = [
     "build",
     # For validating .github/workflows/*.yml during local dev (not used at runtime).
     "pyyaml>=6.0.3",
+
+    # `tests/test_docs.py`: the docs' links and tables of contents resolve. CI installs it too, and so do the
+    # wheel tests (`test-requires`).
+    "spiritlevel>=0.2.0",
 ]
