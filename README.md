@@ -1,5 +1,7 @@
 # wlsqm
 
+Weighted least squares meshless interpolator and differentiator
+
 ![top language](https://img.shields.io/github/languages/top/Technologicat/python-wlsqm)
 ![supported Python versions](https://img.shields.io/pypi/pyversions/wlsqm)
 ![supported implementations](https://img.shields.io/pypi/implementation/wlsqm)
